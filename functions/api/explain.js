@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
   if (!notion) return json({ code: "bad" }, 400);
 
   // Cache partagé : la même notion demandée par plusieurs élèves ne coûte qu'une fois
-  const key = "e:" + level + ":" + mode + ":" + notion.toLowerCase();
+  const key = "e2:" + level + ":" + mode + ":" + notion.toLowerCase();
   const cacheable = mode !== "autrement";
   if (cacheable) {
     const hit = await env.KV.get(key, "json");
@@ -27,7 +27,7 @@ export async function onRequestPost({ request, env }) {
   const prev = mode === "autrement" ? clean(b.previous, 300) : "";
   const prompt = "Notion : " + notion + "\nNiveau : " + level + " (programme français)\nConsigne : " + MODES[mode] +
     (prev ? "\nExplication précédente : " + prev : "") +
-    "\nDonne l’idée en UNE phrase, puis un exemple résolu pas à pas avec TES propres nombres ou phrases (3 à 5 étapes courtes), puis l’erreur classique en une phrase." +
+    "\nDonne l’idée en UNE phrase, puis un exemple résolu pas à pas avec TES propres nombres ou phrases (3 à 5 étapes courtes). Chaque étape montre le calcul avec les vrais nombres. La DERNIÈRE étape donne le résultat final chiffré. Vérifie que ton exemple est juste. Termine par l’erreur classique en une phrase." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"titre\":\"\",\"idee\":\"\",\"etapes\":[\"\"],\"erreur\":\"\"}";
 
   let r;

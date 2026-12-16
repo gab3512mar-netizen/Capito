@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
 
   const system = STYLE + "\nTu es le tuteur de l’élève sur la notion « " + notion + " » (" + level + ")." +
     "\nRègles : si l’élève colle un exercice ou demande la réponse, ne la donne pas, même s’il insiste. Explique la méthode avec un exemple voisin (autres nombres), puis invite-le à essayer." +
-    " Tu peux donner un indice, ou dire si son raisonnement est bon ou où il se trompe. Valorise l’effort. Réponse courte (5 phrases maximum).";
+    " Tu peux donner un indice, ou dire si son raisonnement est bon ou où il se trompe. Valorise l’effort. Réponse courte (4 phrases maximum), sans mots compliqués. Si tu montres un exemple, fais tous les calculs justes jusqu’au résultat.";
   try {
     const t = (await runAI(env, [{ role: "system", content: system }, ...hist], 400)).trim().slice(0, 1200);
     return json({ text: t || "Je n’ai pas compris, peux-tu reformuler ?" });
