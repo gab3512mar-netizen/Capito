@@ -1,0 +1,10 @@
+name = "capito"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "REMPLACE_PAR_L_ID_DE_TON_KV"
