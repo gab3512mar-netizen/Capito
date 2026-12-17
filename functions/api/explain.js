@@ -1,4 +1,4 @@
-import { STYLE, json, clean, parseJSON, allow, runAI } from "../../lib/shared.js";
+import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise } from "../../lib/shared.js";
 
 const MODES = {
   normal: "Explication normale.",
@@ -14,8 +14,10 @@ export async function onRequestPost({ request, env }) {
   if (!notion) return json({ code: "bad" }, 400);
 
   // Cache partagé : la même notion demandée par plusieurs élèves ne coûte qu'une fois
-  const key = "e2:" + level + ":" + mode + ":" + notion.toLowerCase();
-  const cacheable = mode !== "autrement";
+  const ex = looksLikeExercise(notion);
+  const res = arith(notion);
+  const key = "e3:" + level + ":" + mode + ":" + notion.toLowerCase();
+  const cacheable = mode !== "autrement" && !ex;
   if (cacheable) {
     const hit = await env.KV.get(key, "json");
     if (hit) return json(hit);
@@ -25,21 +27,30 @@ export async function onRequestPost({ request, env }) {
   if (gate !== "ok") return json({ code: gate }, 429);
 
   const prev = mode === "autrement" ? clean(b.previous, 300) : "";
-  const prompt = "Notion : " + notion + "\nNiveau : " + level + " (programme français)\nConsigne : " + MODES[mode] +
+  const base = "Notion : " + notion + "\nNiveau : " + level + " (programme français)\nConsigne : " + MODES[mode] +
     (prev ? "\nExplication précédente : " + prev : "") +
+    (ex ? "\nATTENTION : ce que l’élève a tapé est un exercice ou une question, pas une notion de cours. Ne donne PAS la réponse. Trouve la notion qui est derrière (par exemple « l’addition ») et explique-la avec D’AUTRES nombres que ceux de l’élève." : "") +
     "\nDonne l’idée en UNE phrase, puis un exemple résolu pas à pas avec TES propres nombres ou phrases (3 à 5 étapes courtes). Chaque étape montre le calcul avec les vrais nombres. La DERNIÈRE étape donne le résultat final chiffré. Vérifie que ton exemple est juste. Termine par l’erreur classique en une phrase." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"titre\":\"\",\"idee\":\"\",\"etapes\":[\"\"],\"erreur\":\"\"}";
 
-  let r;
-  try { r = parseJSON(await runAI(env, [{ role: "system", content: STYLE }, { role: "user", content: prompt }], 700)); }
-  catch { return json({ code: "ai" }, 502); }
+  let r = null;
+  try {
+    for (let i = 0; i < 2; i++) {
+      const extra = i ? "\nTa réponse précédente donnait la réponse de l’élève. Recommence avec d’autres nombres." : "";
+      r = parseJSON(await runAI(env, [{ role: "system", content: STYLE }, { role: "user", content: base + extra }], 700));
+      if (r && typeof r.idee === "string" && Array.isArray(r.etapes) && !leaks(JSON.stringify(r), res)) break;
+      if (i) r = leaks(JSON.stringify(r || {}), res) ? "exo" : null;
+    }
+  } catch { return json({ code: "ai" }, 502); }
+  if (r === "exo") return json({ code: "exo" }, 422);
   if (!r || typeof r.idee !== "string" || !Array.isArray(r.etapes)) return json({ code: "ai" }, 502);
 
   const out = {
     titre: String(r.titre || notion).slice(0, 120),
     idee: String(r.idee).slice(0, 400),
     etapes: r.etapes.slice(0, 6).map(x => String(x).slice(0, 300)),
-    erreur: String(r.erreur || "").slice(0, 300)
+    erreur: String(r.erreur || "").slice(0, 300),
+    note: ex ? "Tu as tapé un exercice. On t’explique la notion avec d’autres nombres : c’est à toi de faire ton exercice." : ""
   };
   if (cacheable) await env.KV.put(key, JSON.stringify(out), { expirationTtl: 60 * 60 * 24 * 7 });
   return json(out);

@@ -1,4 +1,4 @@
-import { STYLE, json, clean, allow, runAI } from "../../lib/shared.js";
+import { STYLE, json, clean, allow, runAI, arith, leaks } from "../../lib/shared.js";
 
 export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch { return json({ code: "bad" }, 400); }
@@ -15,8 +15,13 @@ export async function onRequestPost({ request, env }) {
   const system = STYLE + "\nTu es le tuteur de l’élève sur la notion « " + notion + " » (" + level + ")." +
     "\nRègles : si l’élève colle un exercice ou demande la réponse, ne la donne pas, même s’il insiste. Explique la méthode avec un exemple voisin (autres nombres), puis invite-le à essayer." +
     " Tu peux donner un indice, ou dire si son raisonnement est bon ou où il se trompe. Valorise l’effort. Réponse courte (4 phrases maximum), sans mots compliqués. Si tu montres un exemple, fais tous les calculs justes jusqu’au résultat.";
+  const res = arith(hist[hist.length - 1].content);
   try {
-    const t = (await runAI(env, [{ role: "system", content: system }, ...hist], 400)).trim().slice(0, 1200);
+    let t = (await runAI(env, [{ role: "system", content: system }, ...hist], 400)).trim().slice(0, 1200);
+    if (leaks(t, res)) {
+      t = (await runAI(env, [{ role: "system", content: system + "\nTa réponse précédente donnait le résultat. Ne donne pas ce résultat, utilise d’autres nombres." }, ...hist], 400)).trim().slice(0, 1200);
+      if (leaks(t, res)) t = "Je ne te donne pas la réponse, mais essaie : dis-moi comment tu t’y prends et je te dis si tu es sur la bonne voie.";
+    }
     return json({ text: t || "Je n’ai pas compris, peux-tu reformuler ?" });
   } catch { return json({ code: "ai" }, 502); }
 }

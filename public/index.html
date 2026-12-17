@@ -54,17 +54,19 @@ button{font:inherit;cursor:pointer;min-height:48px}
 <p class="sub">Tape une notion. On te l’explique avec des mots simples. Les exercices, c’est toi qui les fais.</p>
 <div class="bar">
 <label for="q" style="position:absolute;left:-9999px">Notion à comprendre</label>
-<input id="q" placeholder="Ex : les fractions, le passé composé…" autocomplete="off">
+<input id="q" placeholder="Un sujet du cours : les fractions, le passé composé…" autocomplete="off">
 <label for="n" style="position:absolute;left:-9999px">Niveau</label>
 <select id="n"><option>6e</option><option>5e</option><option selected>4e</option><option>3e</option></select>
 <button class="go" id="go">Explique-moi</button>
 </div>
 <div class="chips" id="chips"></div>
+<p class="note">Tape le sujet de ton cours, pas ton exercice.</p>
 </div>
 
 <div class="res" id="res" hidden>
 <div class="col">
 <h2 id="t" style="margin:0;font-size:32px"></h2>
+<p class="note" id="nt" hidden></p>
 <div class="b"><h2>L’idée en une phrase</h2><p id="idee"></p></div>
 <div class="b"><h2>Un exemple pas à pas</h2><ol id="et"></ol></div>
 <div class="b warn"><h2>L’erreur classique</h2><p id="err"></p></div>
@@ -87,13 +89,13 @@ const $=id=>document.getElementById(id);
 let notion="",level="4e",cur=null,hist=[],busy=false;
 ["Pythagore","Les fractions","Le passé composé","Les équations","Le COD"].forEach(c=>{const b=document.createElement("button");b.className="chip";b.textContent=c;b.onclick=()=>{$("q").value=c;explain("normal")};$("chips").appendChild(b)});
 async function api(path,body){const r=await fetch("/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.code||"error"};return j}
-function err(e){const c=e&&e.code;$("st").textContent=c==="limit"?"Tu as posé beaucoup de questions aujourd’hui. Reviens demain !":c==="busy"?"Le site est très demandé aujourd’hui. Reviens demain !":"Oups, ça n’a pas marché. Réessaie."}
+function err(e){const c=e&&e.code;$("st").textContent=c==="limit"?"Tu as posé beaucoup de questions aujourd’hui. Reviens demain !":c==="busy"?"Le site est très demandé aujourd’hui. Reviens demain !":c==="exo"?"Ici, tape le sujet du cours (par exemple « l’addition »), pas ton exercice.":"Oups, ça n’a pas marché. Réessaie."}
 async function explain(mode){
  if(busy)return;const q=$("q").value.trim();if(!q)return;
  notion=q;level=$("n").value;busy=true;$("res").hidden=false;$("st").textContent="Je prépare ton explication…";
  if(mode==="normal"){hist=[];$("log").textContent=""}
  try{const r=await api("explain",{notion,level,mode,previous:cur?cur.idee:""});cur=r;
-  $("t").textContent=r.titre||notion;$("idee").textContent=r.idee||"";$("err").textContent=r.erreur||"";
+  $("t").textContent=r.titre||notion;$("nt").textContent=r.note||"";$("nt").hidden=!r.note;$("idee").textContent=r.idee||"";$("err").textContent=r.erreur||"";
   const ol=$("et");ol.textContent="";(r.etapes||[]).forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li)});
   $("st").textContent="";$("res").scrollIntoView({behavior:"smooth"})}
  catch(e){err(e)}
