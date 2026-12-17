@@ -29,7 +29,7 @@ export async function onRequestPost({ request, env }) {
   const prev = mode === "autrement" ? clean(b.previous, 300) : "";
   const base = "Notion : " + notion + "\nNiveau : " + level + " (programme français)\nConsigne : " + MODES[mode] +
     (prev ? "\nExplication précédente : " + prev : "") +
-    (ex ? "\nATTENTION : ce que l’élève a tapé est un exercice ou une question, pas une notion de cours. Ne donne PAS la réponse. Trouve la notion qui est derrière (par exemple « l’addition ») et explique-la avec D’AUTRES nombres que ceux de l’élève." : "") +
+    (ex ? "\nATTENTION : ce que l’élève a tapé est un exercice ou une question, pas une notion de cours. Ne donne PAS la réponse. Trouve la notion qui est derrière (par exemple « l’addition ») et explique-la avec D’AUTRES nombres que ceux de l’élève." + (res !== null ? " N’écris JAMAIS le nombre " + res + " dans ta réponse : choisis un exemple dont le résultat est différent." : "") : "") +
     "\nDonne l’idée en UNE phrase, puis un exemple résolu pas à pas avec TES propres nombres ou phrases (3 à 5 étapes courtes). Chaque étape montre le calcul avec les vrais nombres. La DERNIÈRE étape donne le résultat final chiffré. Vérifie que ton exemple est juste. Termine par l’erreur classique en une phrase." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"titre\":\"\",\"idee\":\"\",\"etapes\":[\"\"],\"erreur\":\"\"}";
 
