@@ -43,6 +43,9 @@ button{font:inherit;cursor:pointer;min-height:48px}
 .me{align-self:flex-end;background:var(--blue);color:var(--onblue)}.ia{background:var(--bg);border:2px solid var(--line)}
 #r{flex:1;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);min-width:0}
 .note{color:var(--mut);font-size:15px;margin:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tab{padding:0 22px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;min-height:48px}
+.tab[aria-pressed="true"]{background:var(--blue);color:var(--onblue);border-color:var(--blue)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -52,11 +55,12 @@ button{font:inherit;cursor:pointer;min-height:48px}
 <div class="hero">
 <h1>Comprendre ton cours, <em>enfin</em> simplement.</h1>
 <p class="sub">Tape une notion. On te l’explique avec des mots simples. Les exercices, c’est toi qui les fais.</p>
+<div class="tabs" id="tabs" role="group" aria-label="Matière"></div>
 <div class="bar">
 <label for="q" style="position:absolute;left:-9999px">Notion à comprendre</label>
 <input id="q" placeholder="Un sujet du cours : les fractions, le passé composé…" autocomplete="off">
 <label for="n" style="position:absolute;left:-9999px">Niveau</label>
-<select id="n"><option>6e</option><option>5e</option><option selected>4e</option><option>3e</option></select>
+<select id="n"><optgroup label="Collège"><option value="6e">6e</option><option value="5e">5e</option><option value="4e" selected>4e</option><option value="3e">3e</option></optgroup><optgroup label="Lycée"><option value="2de">Seconde</option><option value="1re">Première</option><option value="Tle">Terminale</option></optgroup></select>
 <button class="go" id="go">Explique-moi</button>
 </div>
 <div class="chips" id="chips"></div>
@@ -87,17 +91,26 @@ button{font:inherit;cursor:pointer;min-height:48px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let notion="",level="4e",cur=null,hist=[],busy=false;
-["Pythagore","Les fractions","Le passé composé","Les équations","Le COD"].forEach(c=>{const b=document.createElement("button");b.className="chip";b.textContent=c;b.onclick=()=>{$("q").value=c;explain("normal")};$("chips").appendChild(b)});
+let notion="",level="4e",matiere="maths",curMat="maths",cur=null,hist=[],busy=false;
+const MAT=[["maths","Maths"],["francais","Français"],["anglais","Anglais"],["techno","Techno"]];
+const CH={
+maths:[["Pythagore","Les fractions","Les équations","Les pourcentages","Thalès"],["Les fonctions","Les dérivées","Les suites","Les probabilités","Les vecteurs"]],
+francais:[["Le passé composé","Le COD","Les accords","Les types de phrases","La conjugaison"],["Commenter un texte","La dissertation","Les figures de style","L’argumentation","Les registres"]],
+anglais:[["Le prétérit","Le present perfect","Les verbes irréguliers","Les comparatifs","Les modaux"],["Les temps du passé","Les connecteurs logiques","Le present perfect","Les modaux","Écrire un essai"]],
+techno:[["Les circuits électriques","Les algorithmes","Les matériaux","L’énergie","Scratch"],["Les algorithmes","Python","Les capteurs","Le binaire","Les réseaux"]]};
+const lycee=()=>["2de","1re","Tle"].includes($("n").value);
+function renderChips(){const c=$("chips");c.textContent="";CH[matiere][lycee()?1:0].forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=()=>{$("q").value=t;explain("normal")};c.appendChild(b)})}
+function renderTabs(){const t=$("tabs");t.textContent="";MAT.forEach(([k,l])=>{const b=document.createElement("button");b.className="tab";b.textContent=l;b.setAttribute("aria-pressed",k===matiere);b.onclick=()=>{matiere=k;renderTabs();renderChips()};t.appendChild(b)})}
+$("n").onchange=renderChips;renderTabs();renderChips();
 async function api(path,body){const r=await fetch("/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.code||"error"};return j}
 function err(e){const c=e&&e.code;
  const m=c==="limit"?"Tu as posé beaucoup de questions aujourd’hui. Reviens demain !":c==="busy"?"Le site est très demandé aujourd’hui. Reviens demain !":c==="exo"?"Ça ressemble à un exercice ! Tape plutôt le sujet du cours, par exemple « l’addition ». Tu pourras ensuite poser ta question dans le chat.":"Oups, ça n’a pas marché. Réessaie.";
  if(c==="exo"||$("res").hidden){$("res").hidden=true;cur=null;$("st").textContent="";$("top").textContent=m;$("top").hidden=false}else $("st").textContent=m}
 async function explain(mode){
  if(busy)return;const q=$("q").value.trim();if(!q)return;
- notion=q;level=$("n").value;busy=true;$("top").hidden=true;$("top").textContent="Je prépare ton explication…";$("top").hidden=false;
+ notion=q;level=$("n").value;curMat=matiere;busy=true;$("top").hidden=true;$("top").textContent="Je prépare ton explication…";$("top").hidden=false;
  if(mode==="normal"){hist=[];$("log").textContent=""}
- try{const r=await api("explain",{notion,level,mode,previous:cur?cur.idee:""});cur=r;
+ try{const r=await api("explain",{notion,level,matiere:curMat,mode,previous:cur?cur.idee:""});cur=r;
   $("t").textContent=r.titre||notion;$("nt").textContent=r.note||"";$("nt").hidden=!r.note;$("idee").textContent=r.idee||"";$("err").textContent=r.erreur||"";
   const ol=$("et");ol.textContent="";(r.etapes||[]).forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li)});
   $("st").textContent="";$("top").hidden=true;$("res").hidden=false;$("res").scrollIntoView({behavior:"smooth"})}
@@ -106,7 +119,7 @@ async function explain(mode){
 function bubble(t,c){const d=document.createElement("div");d.className="m "+c;d.textContent=t;$("log").appendChild(d);$("log").scrollTop=1e6}
 async function send(){
  const v=$("r").value.trim();if(!v||busy)return;busy=true;$("r").value="";bubble(v,"me");hist.push({role:"user",content:v});
- try{const r=await api("chat",{notion,level,history:hist});hist.push({role:"assistant",content:r.text});bubble(r.text,"ia")}catch(e){err(e)}
+ try{const r=await api("chat",{notion,level,matiere:curMat,history:hist});hist.push({role:"assistant",content:r.text});bubble(r.text,"ia")}catch(e){err(e)}
  busy=false}
 $("go").onclick=()=>explain("normal");$("q").onkeydown=e=>{if(e.key==="Enter")explain("normal")};
 $("b1").onclick=()=>explain("autrement");$("b2").onclick=()=>explain("simple");

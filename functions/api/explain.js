@@ -1,4 +1,4 @@
-import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise } from "../../lib/shared.js";
+import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise, NIVEAUX, MATIERES, estLycee } from "../../lib/shared.js";
 
 const MODES = {
   normal: "Explication normale.",
@@ -9,14 +9,15 @@ const MODES = {
 export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch { return json({ code: "bad" }, 400); }
   const notion = clean(b.notion, 80);
-  const level = ["6e", "5e", "4e", "3e"].includes(b.level) ? b.level : "4e";
+  const level = NIVEAUX[b.level] ? b.level : "4e";
+  const mat = MATIERES[b.matiere] ? b.matiere : "maths";
   const mode = MODES[b.mode] ? b.mode : "normal";
   if (!notion) return json({ code: "bad" }, 400);
 
   // Cache partagé : la même notion demandée par plusieurs élèves ne coûte qu'une fois
   const ex = looksLikeExercise(notion);
   const res = arith(notion);
-  const key = "e3:" + level + ":" + mode + ":" + notion.toLowerCase();
+  const key = "e4:" + mat + ":" + level + ":" + mode + ":" + notion.toLowerCase();
   const cacheable = mode !== "autrement" && !ex;
   if (cacheable) {
     const hit = await env.KV.get(key, "json");
@@ -27,10 +28,10 @@ export async function onRequestPost({ request, env }) {
   if (gate !== "ok") return json({ code: gate }, 429);
 
   const prev = mode === "autrement" ? clean(b.previous, 300) : "";
-  const base = "Notion : " + notion + "\nNiveau : " + level + " (programme français)\nConsigne : " + MODES[mode] +
+  const base = "Matière : " + MATIERES[mat] + "\nNotion : " + notion + "\nNiveau : " + NIVEAUX[level] + " (programme français)" + (estLycee(level) ? "\nNiveau lycée : tu peux utiliser le vocabulaire du programme, mais explique chaque mot nouveau." : "") + "\nConsigne : " + MODES[mode] +
     (prev ? "\nExplication précédente : " + prev : "") +
     (ex ? "\nATTENTION : ce que l’élève a tapé est un exercice ou une question, pas une notion de cours. Ne donne PAS la réponse. Trouve la notion qui est derrière (par exemple « l’addition ») et explique-la avec D’AUTRES nombres que ceux de l’élève." + (res !== null ? " N’écris JAMAIS le nombre " + res + " dans ta réponse : choisis un exemple dont le résultat est différent." : "") : "") +
-    "\nDonne l’idée en UNE phrase, puis un exemple résolu pas à pas avec TES propres nombres ou phrases (3 à 5 étapes courtes). Chaque étape montre le calcul avec les vrais nombres. La DERNIÈRE étape donne le résultat final chiffré. Vérifie que ton exemple est juste. Termine par l’erreur classique en une phrase." +
+    "\nDonne l’idée en UNE phrase, puis un exemple résolu pas à pas avec TES propres nombres ou phrases (3 à 5 étapes courtes). Chaque étape est concrète : un calcul avec les vrais nombres, ou l’analyse d’une vraie phrase. La DERNIÈRE étape donne le résultat final chiffré. Vérifie que ton exemple est juste. Termine par l’erreur classique en une phrase." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"titre\":\"\",\"idee\":\"\",\"etapes\":[\"\"],\"erreur\":\"\"}";
 
   let r = null;
