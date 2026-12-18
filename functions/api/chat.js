@@ -1,4 +1,4 @@
-import { STYLE, json, clean, allow, runAI, arith, leaks, NIVEAUX, MATIERES } from "../../lib/shared.js";
+import { STYLE, json, clean, allow, runAI, arith, leaks, NIVEAUX, MATIERES, matiereLabel } from "../../lib/shared.js";
 
 export async function onRequestPost({ request, env }) {
   let b; try { b = await request.json(); } catch { return json({ code: "bad" }, 400); }
@@ -13,7 +13,7 @@ export async function onRequestPost({ request, env }) {
   const gate = await allow(env, request);
   if (gate !== "ok") return json({ code: gate }, 429);
 
-  const system = STYLE + "\nTu es le tuteur de l’élève sur la notion « " + notion + " » (" + MATIERES[mat] + ", " + NIVEAUX[level] + ")." +
+  const system = STYLE + "\nTu es le tuteur de l’élève sur la notion « " + notion + " » (" + matiereLabel(mat, level) + ", " + NIVEAUX[level] + ")." +
     "\nRègles : si l’élève colle un exercice ou demande la réponse, ne la donne pas, même s’il insiste. Explique la méthode avec un exemple voisin (autres nombres), puis invite-le à essayer." +
     " Tu peux donner un indice, ou dire si son raisonnement est bon ou où il se trompe. Valorise l’effort. Réponse courte (4 phrases maximum), sans mots compliqués. Si tu montres un exemple, fais tous les calculs justes jusqu’au résultat.";
   const res = arith(hist[hist.length - 1].content);

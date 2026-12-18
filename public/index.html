@@ -102,11 +102,11 @@ const CH={
 maths:[["Pythagore","Les fractions","Les équations","Les pourcentages","Thalès"],["Les fonctions","Les dérivées","Les suites","Les probabilités","Les vecteurs"]],
 francais:[["Le passé composé","Le COD","Les accords","Les types de phrases","La conjugaison"],["Commenter un texte","La dissertation","Les figures de style","L’argumentation","Les registres"]],
 anglais:[["Le prétérit","Le present perfect","Les verbes irréguliers","Les comparatifs","Les modaux"],["Les temps du passé","Les connecteurs logiques","Le present perfect","Les modaux","Écrire un essai"]],
-techno:[["Les circuits électriques","Les algorithmes","Les matériaux","L’énergie","Scratch"],["Les algorithmes","Python","Les capteurs","Le binaire","Les réseaux"]]};
+techno:[["Les circuits électriques","Les algorithmes","Les matériaux","L’énergie","Scratch"],["Les algorithmes","Python","Le binaire","Les réseaux","Les boucles"]]};
 const lycee=()=>["2de","1re","Tle"].includes($("n").value);
 function renderChips(){const c=$("chips");c.textContent="";CH[matiere][lycee()?1:0].forEach(t=>{const b=document.createElement("button");b.className="chip";b.textContent=t;b.onclick=()=>{$("q").value=t;explain("normal")};c.appendChild(b)})}
-function renderTabs(){const t=$("tabs");t.textContent="";MAT.forEach(([k,l])=>{const b=document.createElement("button");b.className="tab";b.textContent=l;b.setAttribute("aria-pressed",k===matiere);b.onclick=()=>{matiere=k;renderTabs();renderChips()};t.appendChild(b)})}
-$("n").onchange=renderChips;renderTabs();renderChips();
+function renderTabs(){const t=$("tabs");t.textContent="";MAT.forEach(([k,l])=>{const b=document.createElement("button");b.className="tab";b.textContent=(k==="techno"&&lycee())?"Informatique":l;b.setAttribute("aria-pressed",k===matiere);b.onclick=()=>{matiere=k;renderTabs();renderChips()};t.appendChild(b)})}
+$("n").onchange=()=>{renderChips();renderTabs()};renderTabs();renderChips();
 async function api(path,body){const r=await fetch("/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:j.code||"error"};return j}
 function err(e){const c=e&&e.code;
  const m=c==="limit"?"Tu as posé beaucoup de questions aujourd’hui. Reviens demain !":c==="busy"?"Le site est très demandé aujourd’hui. Reviens demain !":c==="exo"?"Ça ressemble à un exercice ! Tape plutôt le sujet du cours, par exemple « l’addition ». Tu pourras ensuite poser ta question dans le chat.":"Oups, ça n’a pas marché. Réessaie.";

@@ -1,4 +1,4 @@
-import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise, NIVEAUX, MATIERES, estLycee } from "../../lib/shared.js";
+import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise, NIVEAUX, MATIERES, estLycee, matiereLabel } from "../../lib/shared.js";
 
 const MODES = {
   normal: "Explication normale.",
@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
   // Cache partagé : la même notion demandée par plusieurs élèves ne coûte qu'une fois
   const ex = looksLikeExercise(notion);
   const res = arith(notion);
-  const key = "e5:" + mat + ":" + level + ":" + mode + ":" + notion.toLowerCase();
+  const key = "e7:" + mat + ":" + level + ":" + mode + ":" + notion.toLowerCase();
   const cacheable = mode !== "autrement" && !ex;
   if (cacheable) {
     const hit = await env.KV.get(key, "json");
@@ -28,14 +28,17 @@ export async function onRequestPost({ request, env }) {
   if (gate !== "ok") return json({ code: gate }, 429);
 
   const prev = mode === "autrement" ? clean(b.previous, 300) : "";
-  const exemple = (mat === "maths" || mat === "techno")
+  const info = mat === "techno" && estLycee(level);
+  const exemple = info
+    ? "Puis un exemple pas à pas (3 à 5 étapes courtes) avec un petit cas concret : quelques lignes de Python très simples, ou une conversion en binaire, ou un schéma de réseau expliqué avec des mots. Chaque étape est expliquée. La DERNIÈRE étape donne ce que le programme affiche ou le résultat obtenu. Vérifie ton exemple en l’exécutant dans ta tête : il doit être juste."
+    : (mat === "maths" || mat === "techno")
     ? "Puis un exemple résolu pas à pas avec TES propres nombres (3 à 5 étapes courtes). Chaque étape montre le calcul avec les vrais nombres. La DERNIÈRE étape donne le résultat final chiffré. Vérifie que ton exemple est juste."
     : "Puis un exemple pas à pas (3 à 5 étapes courtes) avec UNE vraie phrase qui CONTIENT réellement la notion (pour une figure de style : une phrase qui en contient une, comme une métaphore ou une comparaison ; pour un temps ou une règle : une phrase correcte). Étapes : 1) la phrase, 2) ce qu’on repère, 3) pourquoi c’est bien cette notion, 4) ce qu’il faut retenir. Pas de « résultat chiffré ». Ne dis JAMAIS que l’exemple ne contient pas la notion. En anglais : donne la phrase en anglais puis sa traduction. Vérifie que ton exemple illustre vraiment la notion.";
-  const base = "Matière : " + MATIERES[mat] + "\nNotion : " + notion + "\nNiveau : " + NIVEAUX[level] + " (programme français)" + (estLycee(level) ? "\nNiveau lycée : tu peux utiliser le vocabulaire du programme, mais explique chaque mot nouveau." : "") + "\nConsigne : " + MODES[mode] +
+  const base = "Matière : " + matiereLabel(mat, level) + "\nNotion : " + notion + "\nNiveau : " + NIVEAUX[level] + " (programme français)" + (estLycee(level) ? "\nNiveau lycée : tu peux utiliser le vocabulaire du programme, mais explique chaque mot nouveau." : "") + "\nConsigne : " + MODES[mode] +
     (prev ? "\nExplication précédente : " + prev : "") +
     (ex ? "\nATTENTION : ce que l’élève a tapé est un exercice ou une question, pas une notion de cours. Ne donne PAS la réponse. Trouve la notion qui est derrière (par exemple « l’addition ») et explique-la avec D’AUTRES nombres que ceux de l’élève." + (res !== null ? " N’écris JAMAIS le nombre " + res + " dans ta réponse : choisis un exemple dont le résultat est différent." : "") : "") +
     "\nDonne l’idée en UNE phrase, exacte et complète (pas de demi-vérité, et cohérente avec ton exemple). " + exemple +
-    " Termine par l’erreur classique en une phrase, une erreur vraiment fréquente chez les élèves." +
+    " Si la notion est très large (par exemple « les figures de style »), choisis UNE seule partie et dis-le dans l’idée (« Il en existe plusieurs ; voici la métaphore. »). Termine par l’erreur classique : UNE phrase précise qui montre l’erreur exacte et la bonne version (par exemple « on écrit X au lieu de Y »). Elle doit être vraie, fréquente chez les élèves, et ne contredire ni ton idée ni ton exemple." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"titre\":\"\",\"idee\":\"\",\"etapes\":[\"\"],\"erreur\":\"\"}";
 
   let r = null;
