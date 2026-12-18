@@ -1,0 +1,29 @@
+<!-- Bouton d'activation -->
+<div class="exercice-trigger">
+  <button id="btn-generer-exo" class="btn-primary">🎯 M'entraîner sur cette notion</button>
+</div>
+
+<!-- Zone d'exercice (cachée au départ) -->
+<section id="zone-exercice" class="card-exercice" style="display: none;">
+  <div class="exo-header">
+    <h3>À toi de jouer !</h3>
+    <span id="compteur-reussite">🏆 0 réussi(s)</span>
+  </div>
+
+  <p id="exo-enonce" class="enonce-box">Chargement de l'exercice...</p>
+
+  <div class="exo-actions-aide">
+    <button id="btn-indice" type="button" class="btn-secondary">💡 Besoin d'un indice ?</button>
+    <p id="exo-indice" class="indice-box" style="display: none;"></p>
+  </div>
+
+  <textarea id="exo-reponse-eleve" rows="4" placeholder="Écris ton raisonnement et ta réponse ici..."></textarea>
+
+  <div class="exo-footer">
+    <button id="btn-verifier-exo" type="button" class="btn-primary">Vérifier ma réponse</button>
+    <button id="btn-nouvel-exo" type="button" class="btn-ghost">🔄 Autre exercice</button>
+  </div>
+
+  <!-- Retour de l'IA -->
+  <div id="exo-feedback" class="feedback-box" style="display: none;"></div>
+</section>
