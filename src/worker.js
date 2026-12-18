@@ -1,5 +1,7 @@
 import * as explain from "../functions/api/explain.js";
 import * as chat from "../functions/api/chat.js";
+import * as exercices from "../functions/api/exercices.js";
+import * as verifier from "../functions/api/verifier.js";
 import { json } from "../lib/shared.js";
 
 export default {
@@ -7,6 +9,8 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === "POST" && pathname === "/api/explain") return explain.onRequestPost({ request, env });
     if (request.method === "POST" && pathname === "/api/chat") return chat.onRequestPost({ request, env });
+    if (request.method === "POST" && pathname === "/api/exercices") return exercices.onRequestPost({ request, env });
+    if (request.method === "POST" && pathname === "/api/verifier") return verifier.onRequestPost({ request, env });
     return env.ASSETS ? env.ASSETS.fetch(request) : json({ code: "notfound" }, 404);
   }
 };

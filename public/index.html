@@ -13,10 +13,10 @@
 @font-face{font-family:"Lexend";font-style:normal;font-weight:600;font-display:swap;src:url("/fonts/lexend-latin-ext-600-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Lexend";font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/lexend-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Lexend";font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/lexend-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
-:root{--bg:#FFF9F0;--ink:#24194A;--mut:#4A5568;--card:#fff;--line:#E7DCC8;--blue:#6D28D9;--onblue:#fff;--sun:#FFB84D;--warn:#FFF3D6;--navy:#2E1A6B;--onnavy:#fff;--onsun:#24194A;
+:root{--bg:#FFF9F0;--ink:#24194A;--mut:#4A5568;--card:#fff;--line:#E7DCC8;--blue:#6D28D9;--onblue:#fff;--sun:#FFB84D;--good:#166534;--warn:#FFF3D6;--navy:#2E1A6B;--onnavy:#fff;--onsun:#24194A;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15112B;--ink:#F1EEFB;--mut:#B9B3D3;--card:#1F1A3B;--line:#3A3162;--blue:#B79BFF;--onblue:#1A0B3D;--warn:#3A3220;--navy:#2A2255;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#15112B;--ink:#F1EEFB;--mut:#B9B3D3;--card:#1F1A3B;--line:#3A3162;--blue:#B79BFF;--onblue:#1A0B3D;--warn:#3A3220;--navy:#2A2255;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15112B;--ink:#F1EEFB;--mut:#B9B3D3;--card:#1F1A3B;--line:#3A3162;--blue:#B79BFF;--onblue:#1A0B3D;--warn:#3A3220;--navy:#2A2255;--good:#86EFAC;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15112B;--ink:#F1EEFB;--mut:#B9B3D3;--card:#1F1A3B;--line:#3A3162;--blue:#B79BFF;--onblue:#1A0B3D;--warn:#3A3220;--navy:#2A2255;--good:#86EFAC;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Lexend',system-ui,sans-serif;line-height:1.55}
 .w{max-width:1100px;margin:0 auto;padding:24px 20px 56px;display:flex;flex-direction:column;gap:32px}
@@ -52,6 +52,9 @@ button{font:inherit;cursor:pointer;min-height:48px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .tab{padding:0 22px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;min-height:48px}
 .tab[aria-pressed="true"]{background:var(--blue);color:var(--onblue);border-color:var(--blue)}
+.ex{padding:16px 0;border-top:2px solid var(--line)}.ex p{margin:0 0 10px}
+.ans{flex:1;min-width:0;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font:inherit;font-size:17px}
+.fb{margin:10px 0 0!important;font-size:16px!important}.fb.ok{color:var(--good);font-weight:600}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -81,8 +84,9 @@ button{font:inherit;cursor:pointer;min-height:48px}
 <div class="b"><h2>L’idée en une phrase</h2><p id="idee"></p></div>
 <div class="b"><h2>Un exemple pas à pas</h2><ol id="et"></ol></div>
 <div class="b warn"><h2>L’erreur classique</h2><p id="err"></p></div>
-<div class="row"><button class="btn" id="b1">Explique autrement</button><button class="btn" id="b2">Plus simple</button></div>
+<div class="row"><button class="btn" id="b1">Explique autrement</button><button class="btn" id="b2">Plus simple</button><button class="btn" id="b3">M’entraîner</button></div>
 <p class="note" id="st" aria-live="polite"></p>
+<div class="b" id="exo" hidden><h2>À toi de jouer</h2><p class="note" style="margin-bottom:6px">Attention, on ne te donne pas les corrections : on te dit si c’est juste et on t’aide.</p><div id="exl"></div></div>
 </div>
 <div class="b chat">
 <h2>Une question ?</h2>
@@ -97,7 +101,7 @@ button{font:inherit;cursor:pointer;min-height:48px}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let notion="",level="4e",matiere="maths",curMat="maths",cur=null,hist=[],busy=false;
+let exoId=null,notion="",level="4e",matiere="maths",curMat="maths",cur=null,hist=[],busy=false;
 const MAT=[["maths","Maths"],["francais","Français"],["anglais","Anglais"],["techno","Techno"]];
 const CH={
 maths:[["Pythagore","Les fractions","Les équations","Les pourcentages","Thalès"],["Les fonctions","Les dérivées","Les suites","Les probabilités","Les vecteurs"]],
@@ -115,7 +119,7 @@ function err(e){const c=e&&e.code;
 async function explain(mode){
  if(busy)return;const q=$("q").value.trim();if(!q)return;
  notion=q;level=$("n").value;curMat=matiere;busy=true;$("top").hidden=true;$("top").textContent="Je prépare ton explication…";$("top").hidden=false;
- if(mode==="normal"){hist=[];$("log").textContent=""}
+ if(mode==="normal"){hist=[];$("log").textContent="";$("exo").hidden=true;exoId=null}
  try{const r=await api("explain",{notion,level,matiere:curMat,mode,previous:cur?cur.idee:""});cur=r;
   $("t").textContent=r.titre||notion;$("nt").textContent=r.note||"";$("nt").hidden=!r.note;$("idee").textContent=r.idee||"";$("err").textContent=r.erreur||"";
   const ol=$("et");ol.textContent="";(r.etapes||[]).forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li)});
@@ -128,6 +132,28 @@ async function send(){
  try{const r=await api("chat",{notion,level,matiere:curMat,history:hist});hist.push({role:"assistant",content:r.text});bubble(r.text,"ia")}catch(e){err(e)}
  busy=false}
 $("go").onclick=()=>explain("normal");$("q").onkeydown=e=>{if(e.key==="Enter")explain("normal")};
+function fbShow(fb,m,good){fb.textContent=m;fb.className="fb"+(good?" ok":"")}
+async function check(n,val,fb,ctrls){
+ if(busy||!val)return;busy=true;ctrls.forEach(c=>c.disabled=true);fb.className="fb";fb.textContent="Je regarde ta réponse…";
+ try{const r=await api("verifier",{id:exoId,n,reponse:val,notion,level,matiere:curMat});fbShow(fb,r.message,r.ok)}
+ catch(e){fbShow(fb,e&&e.code==="expire"?"Cet exercice a expiré. Clique de nouveau sur « M’entraîner ».":"Oups, ça n’a pas marché. Réessaie.",false)}
+ busy=false;ctrls.forEach(c=>c.disabled=false)}
+async function train(){
+ if(busy||!cur)return;busy=true;$("st").textContent="Je prépare tes exercices…";
+ try{const r=await api("exercices",{notion,level,matiere:curMat});exoId=r.id;const L=$("exl");L.textContent="";
+  r.exercices.forEach(x=>{const d=document.createElement("div");d.className="ex";
+   const p=document.createElement("p");p.textContent=(x.n+1)+". "+x.enonce;d.appendChild(p);
+   const fb=document.createElement("p");fb.className="fb";fb.setAttribute("aria-live","polite");
+   if(x.type==="choix"){const row=document.createElement("div");row.className="row";const bs=[];
+    x.choix.forEach((c,i)=>{const b=document.createElement("button");b.className="btn";b.textContent="ABC"[i]+". "+c;bs.push(b);b.onclick=()=>check(x.n,"ABC"[i],fb,bs);row.appendChild(b)});d.appendChild(row)}
+   else{const row=document.createElement("div");row.className="row";row.style.flexWrap="nowrap";const inp=document.createElement("input");inp.className="ans";inp.placeholder="Ta réponse…";inp.autocomplete="off";inp.setAttribute("aria-label","Ta réponse à l’exercice "+(x.n+1));
+    const bt=document.createElement("button");bt.className="go";bt.style.cssText="font-size:16px;padding:0 18px";bt.textContent="Vérifier";const cs=[inp,bt];
+    bt.onclick=()=>check(x.n,inp.value.trim(),fb,cs);inp.onkeydown=e=>{if(e.key==="Enter")bt.click()};row.append(inp,bt);d.appendChild(row)}
+   d.appendChild(fb);L.appendChild(d)});
+  $("exo").hidden=false;$("st").textContent="";$("exo").scrollIntoView({behavior:"smooth"})}
+ catch(e){err(e)}
+ busy=false}
+$("b3").onclick=train;
 $("b1").onclick=()=>explain("autrement");$("b2").onclick=()=>explain("simple");
 $("send").onclick=send;$("r").onkeydown=e=>{if(e.key==="Enter")send()};
 </script>
