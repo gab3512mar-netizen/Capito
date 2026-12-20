@@ -29,11 +29,12 @@ function valider(e, mat) {
   const type = typeDe(e, langue);
   if (langue !== (type === "choix")) return "type";
   if (type === "nombre") {
-    const v = nombreDe(e.calcul), r = nombreDe(rep);
-    if (isNaN(v)) return "calcul";
-    if (isNaN(r) || Math.abs(v - r) > 1e-6) return "verif"; // la réponse doit être confirmée par un vrai calcul
+    const r = nombreDe(rep);
+    if (isNaN(r)) return "reponse";
     if (leaks(enonce, r)) return "fuite";                    // la réponse ne doit pas être dans l’énoncé
-    return { type: "nombre", enonce, rep: String(r) };
+    const v = nombreDe(e.calcul);
+    if (!isNaN(v) && Math.abs(v - r) <= 1e-6) return { type: "nombre", enonce, rep: String(r) }; // confirmée par le calcul
+    return { type: "nombre", enonce, rep: String(r), verifier: true };                            // à confirmer par une résolution indépendante
   }
   if (type === "choix") {
     const ch = (Array.isArray(e.choix) ? e.choix : []).map(x => String(x).trim().replace(/^[A-D]\s*[.):\-]\s*/i, "").slice(0, 200)).filter(Boolean);
@@ -71,16 +72,23 @@ export async function onRequestPost({ request, env }) {
     " Vérifie que chaque réponse est juste." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"exercices\":[{\"enonce\":\"\",\"type\":\"\",\"choix\":[],\"reponse\":\"\",\"calcul\":\"\"}]}";
 
-  let ok = [], tot = 0;
+  let ok = [], tot = 0, solves = 0;
   const raisons = {};
   try {
     for (let i = 0; i < 2 && ok.length < 3; i++) {
-      const r = parseJSON(await runAI(env, [{ role: "system", content: STYLE }, { role: "user", content: prompt }], 900));
+      const r = parseJSON(await runAI(env, [{ role: "system", content: STYLE }, { role: "user", content: prompt }], 900, i ? 0.6 : 0.2));
       for (const e of (r && Array.isArray(r.exercices) ? r.exercices : [])) {
         tot++;
         const v = valider(e, mat);
-        if (typeof v === "string") raisons[v] = (raisons[v] || 0) + 1;
-        else if (!ok.some(o => norm(o.enonce) === norm(v.enonce))) ok.push(v);
+        if (typeof v === "string") { raisons[v] = (raisons[v] || 0) + 1; continue; }
+        if (ok.some(o => norm(o.enonce) === norm(v.enonce))) continue;
+        if (v.verifier) {
+          if (solves >= 4) { raisons.limite = (raisons.limite || 0) + 1; continue; }
+          solves++;
+          const s2 = nombreDe(await runAI(env, [{ role: "system", content: "Tu résous des exercices. Réponds UNIQUEMENT par le nombre final, sans unité ni phrase." }, { role: "user", content: v.enonce }], 30, 0));
+          if (isNaN(s2) || Math.abs(s2 - parseFloat(v.rep)) > 1e-6) { raisons.solveur = (raisons.solveur || 0) + 1; continue; }
+        }
+        ok.push(v);
       }
     }
   } catch { return json({ code: "ai", why: "ex-ia" }, 502); }
