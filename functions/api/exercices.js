@@ -1,5 +1,18 @@
 import { STYLE, json, clean, parseJSON, allow, runAI, calc, norm, leaks, NIVEAUX, MATIERES, estLycee, matiereLabel } from "../../lib/shared.js";
 
+// Lit un champ même si l’IA l’a écrit autrement (« réponse », « answer »…) ou sous forme d’objet
+function champ(e, noms) {
+  for (const k of Object.keys(e || {})) {
+    if (noms.includes(norm(k))) {
+      const v = e[k];
+      return (v !== null && typeof v === "object") ? JSON.stringify(v) : String(v ?? "").trim();
+    }
+  }
+  return "";
+}
+const REPONSE = ["reponse", "answer", "solution", "resultat", "correction", "corrige", "bonnereponse"];
+const CALCUL = ["calcul", "calculation", "expression", "operation", "formule"];
+
 // Nettoie une expression écrite « à la main » par l’IA : ×, ÷, ², etc.
 function expr(s) {
   const parts = String(s ?? "").split("=").map(x => x.trim()).filter(Boolean);
@@ -24,20 +37,22 @@ function typeDe(e, langue) {
 function valider(e, mat) {
   if (!e || typeof e.enonce !== "string" || !e.enonce.trim()) return "enonce";
   const enonce = e.enonce.trim().slice(0, 400);
-  const rep = String(e.reponse ?? "").trim();
+  const rep = champ(e, REPONSE);
+  const calcul = champ(e, CALCUL);
   const langue = mat === "francais" || mat === "anglais";
   const type = typeDe(e, langue);
   if (langue !== (type === "choix")) return "type";
   if (type === "nombre") {
-    const r = nombreDe(rep);
-    if (isNaN(r)) return "reponse";
-    if (leaks(enonce, r)) return "fuite";                    // la réponse ne doit pas être dans l’énoncé
-    const v = nombreDe(e.calcul);
-    if (!isNaN(v) && Math.abs(v - r) <= 1e-6) return { type: "nombre", enonce, rep: String(r) }; // confirmée par le calcul
-    return { type: "nombre", enonce, rep: String(r), verifier: true };                            // à confirmer par une résolution indépendante
+    let r = nombreDe(rep);
+    const v = nombreDe(calcul);
+    if (!isNaN(r) && leaks(enonce, r)) return "fuite";                       // la réponse ne doit pas être dans l’énoncé
+    if (!isNaN(r) && !isNaN(v) && Math.abs(v - r) <= 1e-6) return { type: "nombre", enonce, rep: String(r) }; // confirmée par le calcul
+    if (!isNaN(r)) return { type: "nombre", enonce, rep: String(r), verifier: true };                          // à confirmer par une résolution indépendante
+    if (!isNaN(v)) return { type: "nombre", enonce, rep: String(v), verifier: true };                          // réponse absente : on part du calcul
+    return { type: "nombre", enonce, rep: null, double: true };                                                // ni réponse ni calcul : deux résolutions indépendantes
   }
   if (type === "choix") {
-    const ch = (Array.isArray(e.choix) ? e.choix : []).map(x => String(x).trim().replace(/^[A-D]\s*[.):\-]\s*/i, "").slice(0, 200)).filter(Boolean);
+    const ch = (Array.isArray(e.choix) ? e.choix : (Array.isArray(e.choices) ? e.choices : [])).map(x => String(x).trim().replace(/^[A-D]\s*[.):\-]\s*/i, "").slice(0, 200)).filter(Boolean);
     if (ch.length < 3 || ch.length > 4 || new Set(ch.map(norm)).size !== ch.length) return "choix";
     const lettres = "ABCD".slice(0, ch.length);
     let L = "";
@@ -70,6 +85,7 @@ export async function onRequestPost({ request, env }) {
     (estLycee(level) ? "\nNiveau lycée : mots du programme autorisés." : "") +
     "\nCrée 3 exercices d’entraînement sur cette notion, du plus facile au plus difficile. Énoncés courts et clairs, SANS la correction et SANS la réponse. " + regles +
     " Vérifie que chaque réponse est juste." +
+    "\nLes clés JSON sont exactement : enonce, type, choix, reponse, calcul (sans accent, en minuscules)." +
     "\nRéponds UNIQUEMENT avec ce JSON : {\"exercices\":[{\"enonce\":\"\",\"type\":\"\",\"choix\":[],\"reponse\":\"\",\"calcul\":\"\"}]}";
 
   let ok = [], tot = 0, solves = 0;
@@ -82,11 +98,18 @@ export async function onRequestPost({ request, env }) {
         const v = valider(e, mat);
         if (typeof v === "string") { raisons[v] = (raisons[v] || 0) + 1; continue; }
         if (ok.some(o => norm(o.enonce) === norm(v.enonce))) continue;
-        if (v.verifier) {
-          if (solves >= 4) { raisons.limite = (raisons.limite || 0) + 1; continue; }
-          solves++;
-          const s2 = nombreDe(await runAI(env, [{ role: "system", content: "Tu résous des exercices. Réponds UNIQUEMENT par le nombre final, sans unité ni phrase." }, { role: "user", content: v.enonce }], 30, 0));
-          if (isNaN(s2) || Math.abs(s2 - parseFloat(v.rep)) > 1e-6) { raisons.solveur = (raisons.solveur || 0) + 1; continue; }
+        if (v.verifier || v.double) {
+          const need = v.double ? 2 : 1;
+          if (solves + need > 5) { raisons.limite = (raisons.limite || 0) + 1; continue; }
+          solves += need;
+          const resoudre = async (temp) => nombreDe(await runAI(env, [{ role: "system", content: "Tu résous des exercices. Réponds UNIQUEMENT par le nombre final, sans unité ni phrase." }, { role: "user", content: v.enonce }], 30, temp));
+          const s1 = await resoudre(0);
+          let cle = NaN;
+          if (v.double) { const s2 = await resoudre(0.7); if (!isNaN(s1) && !isNaN(s2) && Math.abs(s1 - s2) <= 1e-6) cle = s1; }
+          else if (!isNaN(s1) && Math.abs(s1 - parseFloat(v.rep)) <= 1e-6) cle = s1;
+          if (isNaN(cle)) { raisons.solveur = (raisons.solveur || 0) + 1; continue; }
+          if (leaks(v.enonce, cle)) { raisons.fuite = (raisons.fuite || 0) + 1; continue; }
+          v.rep = String(cle);
         }
         ok.push(v);
       }
