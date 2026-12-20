@@ -1,27 +1,54 @@
 import { STYLE, json, clean, parseJSON, allow, runAI, calc, norm, leaks, NIVEAUX, MATIERES, estLycee, matiereLabel } from "../../lib/shared.js";
 
+// Nettoie une expression écrite « à la main » par l’IA : ×, ÷, ², etc.
+function expr(s) {
+  const parts = String(s ?? "").split("=").map(x => x.trim()).filter(Boolean);
+  const best = parts.sort((a, b) => b.length - a.length)[0] || "";
+  return best.replace(/(\d)\s*[x×·]\s*(?=[\d(√])/gi, "$1*").replace(/÷/g, "/").replace(/²/g, "^2").replace(/³/g, "^3").replace(/[−–]/g, "-");
+}
+function nombreDe(s) {
+  let v = calc(expr(s));
+  if (isNaN(v)) { const m = String(s ?? "").replace(",", ".").match(/-?\d+(?:\.\d+)?/); v = m ? parseFloat(m[0]) : NaN; }
+  return v;
+}
+function typeDe(e, langue) {
+  const t = norm(e.type);
+  if (/choix|qcm|mcq/.test(t)) return "choix";
+  if (/texte|text|mot/.test(t)) return "texte";
+  if (/nomb|num|calc|entier|decim/.test(t)) return "nombre";
+  if (Array.isArray(e.choix) && e.choix.length >= 3) return "choix";
+  return langue ? "choix" : (e.calcul ? "nombre" : "texte");
+}
+
+// Renvoie l’exercice valide, ou un petit mot qui dit pourquoi il est refusé
 function valider(e, mat) {
-  if (!e || typeof e.enonce !== "string" || !e.enonce.trim()) return null;
+  if (!e || typeof e.enonce !== "string" || !e.enonce.trim()) return "enonce";
   const enonce = e.enonce.trim().slice(0, 400);
   const rep = String(e.reponse ?? "").trim();
   const langue = mat === "francais" || mat === "anglais";
-  if (e.type === "nombre" && !langue) {
-    const v = calc(e.calcul), r = calc(rep);
-    if (isNaN(v) || isNaN(r) || Math.abs(v - r) > 1e-6) return null; // la réponse doit être confirmée par un vrai calcul
-    if (leaks(enonce, r)) return null;                                // la réponse ne doit pas être dans l’énoncé
+  const type = typeDe(e, langue);
+  if (langue !== (type === "choix")) return "type";
+  if (type === "nombre") {
+    const v = nombreDe(e.calcul), r = nombreDe(rep);
+    if (isNaN(v)) return "calcul";
+    if (isNaN(r) || Math.abs(v - r) > 1e-6) return "verif"; // la réponse doit être confirmée par un vrai calcul
+    if (leaks(enonce, r)) return "fuite";                    // la réponse ne doit pas être dans l’énoncé
     return { type: "nombre", enonce, rep: String(r) };
   }
-  if (e.type === "choix" && langue) {
-    const ch = Array.isArray(e.choix) ? e.choix.map(x => String(x).trim().slice(0, 200)).filter(Boolean) : [];
-    const L = rep.toUpperCase();
-    if (ch.length !== 3 || !/^[ABC]$/.test(L) || new Set(ch.map(norm)).size !== 3) return null;
+  if (type === "choix") {
+    const ch = (Array.isArray(e.choix) ? e.choix : []).map(x => String(x).trim().replace(/^[A-D]\s*[.):\-]\s*/i, "").slice(0, 200)).filter(Boolean);
+    if (ch.length < 3 || ch.length > 4 || new Set(ch.map(norm)).size !== ch.length) return "choix";
+    const lettres = "ABCD".slice(0, ch.length);
+    let L = "";
+    const m = rep.match(/^\(?([A-D])\)?(?:[.):\s]|$)/i);   // « B », « B. », « b) »…
+    if (m) L = m[1].toUpperCase();
+    else { const k = ch.findIndex(c => norm(c) === norm(rep.replace(/^[A-D]\s*[.):\-]\s*/i, ""))); if (k >= 0) L = lettres[k]; } // l’IA a donné le texte de la bonne réponse
+    if (!L || !lettres.includes(L)) return "lettre";
     return { type: "choix", enonce, choix: ch, rep: L };
   }
-  if (e.type === "texte" && !langue) {
-    if (!norm(rep) || rep.length > 20 || norm(enonce).includes(norm(rep))) return null;
-    return { type: "texte", enonce, rep };
-  }
-  return null;
+  if (!norm(rep) || rep.length > 20) return "texte";
+  if (norm(enonce).includes(norm(rep))) return "fuite";
+  return { type: "texte", enonce, rep };
 }
 
 export async function onRequestPost({ request, env }) {
@@ -36,8 +63,8 @@ export async function onRequestPost({ request, env }) {
 
   const langue = mat === "francais" || mat === "anglais";
   const regles = langue
-    ? "Chaque exercice est un QCM : type \"choix\", un énoncé court, un tableau \"choix\" de 3 propositions (sans lettre devant) et \"reponse\" = la lettre A, B ou C de la bonne proposition. Une seule proposition est vraiment correcte. Répartis les bonnes réponses sur des lettres différentes."
-    : "Chaque exercice a une réponse unique et courte : soit type \"nombre\" (reponse = un seul nombre entier ou décimal exact, sans unité, sans arrondi ; \"calcul\" = expression avec uniquement des chiffres et + - * / ^ ( ) . et sqrt( ) qui donne exactement ce nombre, par exemple sqrt(5^2+12^2) ; la réponse doit tomber juste, par exemple une racine carrée d’un carré parfait), soit type \"texte\" (reponse = un seul mot ou une courte suite sans espace, par exemple 1011 ; pas de phrase). Précise l’unité attendue dans l’énoncé.";
+    ? "Chaque exercice est un QCM : type \"choix\", un énoncé court, un tableau \"choix\" de 3 propositions (sans lettre devant) et \"reponse\" = UNIQUEMENT la lettre A, B ou C de la bonne proposition (une seule lettre). Une seule proposition est vraiment correcte. Répartis les bonnes réponses sur des lettres différentes."
+    : "Le champ \"type\" vaut exactement \"nombre\", \"choix\" ou \"texte\". Chaque exercice a une réponse unique et courte : soit type \"nombre\" (reponse = UNIQUEMENT un nombre entier ou décimal exact, sans unité ni texte, sans arrondi ; \"calcul\" = expression avec uniquement des chiffres et + - * / ^ ( ) . et sqrt( ) qui donne exactement ce nombre, par exemple sqrt(5^2+12^2) ; la réponse doit tomber juste, par exemple une racine carrée d’un carré parfait), soit type \"texte\" (reponse = un seul mot ou une courte suite sans espace, par exemple 1011 ; pas de phrase). Précise l’unité attendue dans l’énoncé.";
   const prompt = "Matière : " + matiereLabel(mat, level) + "\nNotion : " + notion + "\nNiveau : " + NIVEAUX[level] + " (programme français)" +
     (estLycee(level) ? "\nNiveau lycée : mots du programme autorisés." : "") +
     "\nCrée 3 exercices d’entraînement sur cette notion, du plus facile au plus difficile. Énoncés courts et clairs, SANS la correction et SANS la réponse. " + regles +
@@ -45,18 +72,20 @@ export async function onRequestPost({ request, env }) {
     "\nRéponds UNIQUEMENT avec ce JSON : {\"exercices\":[{\"enonce\":\"\",\"type\":\"\",\"choix\":[],\"reponse\":\"\",\"calcul\":\"\"}]}";
 
   let ok = [], tot = 0;
+  const raisons = {};
   try {
     for (let i = 0; i < 2 && ok.length < 3; i++) {
       const r = parseJSON(await runAI(env, [{ role: "system", content: STYLE }, { role: "user", content: prompt }], 900));
       for (const e of (r && Array.isArray(r.exercices) ? r.exercices : [])) {
         tot++;
         const v = valider(e, mat);
-        if (v && !ok.some(o => norm(o.enonce) === norm(v.enonce))) ok.push(v);
+        if (typeof v === "string") raisons[v] = (raisons[v] || 0) + 1;
+        else if (!ok.some(o => norm(o.enonce) === norm(v.enonce))) ok.push(v);
       }
     }
   } catch { return json({ code: "ai", why: "ex-ia" }, 502); }
   ok = ok.slice(0, 3);
-  if (ok.length < 1) return json({ code: "ai", why: tot ? "ex-" + ok.length + "/" + tot : "ex-vide" }, 502);
+  if (ok.length < 1) return json({ code: "ai", why: tot ? "ex-" + ok.length + "/" + tot + "-" + Object.entries(raisons).map(([k, n]) => k + n).join(",") : "ex-vide" }, 502);
 
   const id = crypto.randomUUID();
   await env.KV.put("x:" + id, JSON.stringify(ok.map(v => ({ type: v.type, rep: v.rep, enonce: v.enonce }))), { expirationTtl: 7200 });

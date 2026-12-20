@@ -145,7 +145,7 @@ async function train(){
    const p=document.createElement("p");p.textContent=(x.n+1)+". "+x.enonce;d.appendChild(p);
    const fb=document.createElement("p");fb.className="fb";fb.setAttribute("aria-live","polite");
    if(x.type==="choix"){const row=document.createElement("div");row.className="row";const bs=[];
-    x.choix.forEach((c,i)=>{const b=document.createElement("button");b.className="btn";b.textContent="ABC"[i]+". "+c;bs.push(b);b.onclick=()=>check(x.n,"ABC"[i],fb,bs);row.appendChild(b)});d.appendChild(row)}
+    x.choix.forEach((c,i)=>{const b=document.createElement("button");b.className="btn";b.textContent="ABCD"[i]+". "+c;bs.push(b);b.onclick=()=>check(x.n,"ABCD"[i],fb,bs);row.appendChild(b)});d.appendChild(row)}
    else{const row=document.createElement("div");row.className="row";row.style.flexWrap="nowrap";const inp=document.createElement("input");inp.className="ans";inp.placeholder="Ta réponse…";inp.autocomplete="off";inp.setAttribute("aria-label","Ta réponse à l’exercice "+(x.n+1));
     const bt=document.createElement("button");bt.className="go";bt.style.cssText="font-size:16px;padding:0 18px";bt.textContent="Vérifier";const cs=[inp,bt];
     bt.onclick=()=>check(x.n,inp.value.trim(),fb,cs);inp.onkeydown=e=>{if(e.key==="Enter")bt.click()};row.append(inp,bt);d.appendChild(row)}
