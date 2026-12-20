@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Espace privé – Capito</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+@font-face{font-family:"Lexend";font-weight:400;font-display:swap;src:url("/fonts/lexend-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC}
+@font-face{font-family:"Lexend";font-weight:700;font-display:swap;src:url("/fonts/lexend-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC}
+:root{--bg:#FFF9F0;--card:#fff;--ink:#24194A;--mut:#4A5568;--blue:#6D28D9;--onblue:#fff;--line:#E7DCC8;--bad:#B91C1C;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#15112B;--card:#1F1A3B;--ink:#F1EEFB;--mut:#B9B3D3;--blue:#B79BFF;--onblue:#1A0B3D;--line:#3A3162;--bad:#FCA5A5;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Lexend",system-ui,sans-serif;line-height:1.55}
+main{max-width:900px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:28px 0 8px;color:var(--blue)}
+.c{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 18px;margin:0 0 12px}
+.c p{margin:0 0 6px;font-size:16px;word-break:break-word}
+.k{font-weight:700}.s{color:var(--mut);font-size:14px}.bad{color:var(--bad);font-weight:700}
+input{font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:min(360px,100%);box-sizing:border-box}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:2px solid var(--blue);background:var(--card);color:var(--blue);font-weight:700;padding:0 14px;margin:6px 8px 0 0}
+button.go{background:var(--blue);color:var(--onblue)}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:2px solid var(--line);padding:8px 6px;text-align:left;font-size:15px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Espace privé</h1>
+<p class="s">Réservé à l’éditeur du site. Cette page n’est liée depuis aucune autre page.</p>
+<div id="entree">
+<label for="t" class="s">Mot de passe (ADMIN_TOKEN)</label><br>
+<input id="t" type="password" autocomplete="off">
+<button class="go" id="ok">Voir</button>
+<p class="bad" id="err" role="alert"></p>
+</div>
+<div id="data" hidden>
+<h2>Signalements <span class="s" id="tot"></span></h2>
+<div id="sig"></div>
+<h2>Avis des élèves (« Ça t’a aidé ? »)</h2>
+<table><thead><tr><th>Sujet</th><th>Oui</th><th>Pas vraiment</th></tr></thead><tbody id="avis"></tbody></table>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token="";
+async function appel(body){const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({token},body))});const j=await r.json().catch(()=>({}));if(!r.ok)throw j;return j}
+function ligne(parent,label,val){if(!val)return;const p=document.createElement("p");const k=document.createElement("span");k.className="k";k.textContent=label+" : ";p.append(k,document.createTextNode(val));parent.appendChild(p)}
+function rendre(j){
+ $("tot").textContent="("+j.total+" au total, les 30 plus récents)";
+ const L=$("sig");L.textContent="";
+ if(!j.signalements.length){const p=document.createElement("p");p.textContent="Aucun signalement.";L.appendChild(p)}
+ j.signalements.forEach(s=>{const c=document.createElement("div");c.className="c";
+  ligne(c,"Date",(s.date||"").replace("T"," ").slice(0,16));
+  ligne(c,"Type",s.type==="exercice"?"Exercice signalé":"Explication signalée");
+  ligne(c,"Matière / classe",(s.matiere||"")+" / "+(s.niveau||""));ligne(c,"Sujet",s.notion);
+  if(s.type==="exercice"){ligne(c,"Énoncé",s.enonce);ligne(c,"Réponse attendue par le site",s.attendu)}else{ligne(c,"Texte signalé",s.texte)}
+  const b1=document.createElement("button");b1.textContent="Traité (supprimer)";
+  b1.onclick=async()=>{if(!confirm("Supprimer ce signalement ?"))return;try{await appel({action:"supprimer",key:s.key});c.remove()}catch(e){alert("Échec")}};c.appendChild(b1);
+  if(s.cle){const b2=document.createElement("button");b2.textContent="Effacer l’explication en mémoire";
+   b2.onclick=async()=>{try{await appel({action:"purger",key:s.cle});b2.textContent="Effacée";b2.disabled=true}catch(e){alert("Échec")}};c.appendChild(b2)}
+  L.appendChild(c)});
+ const T=$("avis");T.textContent="";
+ j.avis.forEach(a=>{const tr=document.createElement("tr");[a.sujet,a.oui,a.non].forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===2&&a.non>a.oui)td.className="bad";tr.appendChild(td)});T.appendChild(tr)});
+ if(!j.avis.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=3;td.textContent="Pas encore d’avis.";tr.appendChild(td);T.appendChild(tr)}
+}
+async function voir(){$("err").textContent="";token=$("t").value;
+ try{const j=await appel({});$("entree").hidden=true;$("data").hidden=false;rendre(j)}
+ catch(e){token="";$("err").textContent=e.code==="off"?"L’espace privé n’est pas activé : il manque le mot de passe ADMIN_TOKEN sur Cloudflare.":e.code==="limit"?"Trop d’essais. Reviens demain.":"Mot de passe incorrect."}}
+$("ok").onclick=voir;$("t").onkeydown=e=>{if(e.key==="Enter")voir()};
+</script>
+</body>
+</html>

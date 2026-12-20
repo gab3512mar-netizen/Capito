@@ -1,4 +1,4 @@
-import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise, NIVEAUX, MATIERES, estLycee, matiereLabel } from "../../lib/shared.js";
+import { STYLE, json, clean, parseJSON, allow, runAI, arith, leaks, looksLikeExercise, NIVEAUX, MATIERES, estLycee, matiereLabel, cleCache } from "../../lib/shared.js";
 
 const MODES = {
   normal: "Explication normale.",
@@ -17,7 +17,7 @@ export async function onRequestPost({ request, env }) {
   // Cache partagé : la même notion demandée par plusieurs élèves ne coûte qu'une fois
   const ex = looksLikeExercise(notion);
   const res = arith(notion);
-  const key = "e8:" + mat + ":" + level + ":" + mode + ":" + notion.toLowerCase();
+  const key = cleCache(mat, level, mode, notion);
   const cacheable = mode !== "autrement" && !ex;
   if (cacheable) {
     const hit = await env.KV.get(key, "json");

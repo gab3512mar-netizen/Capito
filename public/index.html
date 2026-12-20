@@ -110,7 +110,9 @@ html.ok #bienvenue{display:none}
 <div class="b"><h2>L’idée en une phrase</h2><p id="idee"></p></div>
 <div class="b"><h2>Un exemple pas à pas</h2><ol id="et"></ol></div>
 <div class="b warn"><h2>L’erreur classique</h2><p id="err"></p></div>
-<div class="row"><button class="btn" id="b1">Explique autrement</button><button class="btn" id="b2">Plus simple</button><button class="btn" id="b3">M’entraîner</button></div>
+<div class="row"><button class="btn" id="b1">Explique autrement</button><button class="btn" id="b2">Plus simple</button><button class="btn" id="b3">M’entraîner</button><button class="btn" id="b4">Lire à voix haute</button></div>
+<div class="row" id="fbk" style="align-items:center" hidden><span class="note" id="avis-q">Cette explication t’a aidé ?</span><button class="chip" id="f1">Oui</button><button class="chip" id="f0">Pas vraiment</button><button class="chip" id="sig">Signaler une erreur</button></div>
+<p class="note" id="avis-m" aria-live="polite"></p>
 <p class="note" id="st" aria-live="polite"></p>
 <div class="b" id="exo" hidden><h2>À toi de jouer</h2><p class="note" style="margin-bottom:6px">Attention, on ne te donne pas les corrections : on te dit si c’est juste et on t’aide.</p><div id="exl"></div></div>
 </div>
@@ -127,7 +129,7 @@ html.ok #bienvenue{display:none}
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let exoId=null,notion="",level="4e",matiere="maths",curMat="maths",cur=null,hist=[],busy=false;
+let curMode="normal",exoId=null,notion="",level="4e",matiere="maths",curMat="maths",cur=null,hist=[],busy=false;
 const MAT=[["maths","Maths"],["francais","Français"],["anglais","Anglais"],["techno","Techno"]];
 const CH={
 maths:[["Pythagore","Les fractions","Les équations","Les pourcentages","Thalès"],["Les fonctions","Les dérivées","Les suites","Les probabilités","Les vecteurs"]],
@@ -144,12 +146,12 @@ function err(e){const c=e&&e.code;
  if(c==="exo"||$("res").hidden){$("res").hidden=true;cur=null;$("st").textContent="";$("top").textContent=m;$("top").hidden=false}else $("st").textContent=m}
 async function explain(mode){
  if(busy)return;const q=$("q").value.trim();if(!q)return;
- notion=q;level=$("n").value;curMat=matiere;busy=true;$("top").hidden=true;$("top").textContent="Je prépare ton explication…";$("top").hidden=false;
+ notion=q;level=$("n").value;curMat=matiere;curMode=mode;busy=true;if(window.speechSynthesis)speechSynthesis.cancel();$("fbk").hidden=true;$("avis-m").textContent="";$("top").hidden=true;$("top").textContent="Je prépare ton explication…";$("top").hidden=false;
  if(mode==="normal"){hist=[];$("log").textContent="";$("exo").hidden=true;exoId=null}
  try{const r=await api("explain",{notion,level,matiere:curMat,mode,previous:cur?cur.idee:""});cur=r;
   $("t").textContent=r.titre||notion;$("nt").textContent=r.note||"";$("nt").hidden=!r.note;$("idee").textContent=r.idee||"";$("err").textContent=r.erreur||"";
   const ol=$("et");ol.textContent="";(r.etapes||[]).forEach(s=>{const li=document.createElement("li");li.textContent=s;ol.appendChild(li)});
-  $("st").textContent="";$("top").hidden=true;$("res").hidden=false;$("res").scrollIntoView({behavior:"smooth"})}
+  $("st").textContent="";$("top").hidden=true;$("res").hidden=false;resetAvis();$("res").scrollIntoView({behavior:"smooth"})}
  catch(e){err(e)}
  busy=false}
 function bubble(t,c){const d=document.createElement("div");d.className="m "+c;d.textContent=t;$("log").appendChild(d);$("log").scrollTop=1e6}
@@ -175,10 +177,30 @@ async function train(){
    else{const row=document.createElement("div");row.className="row";row.style.flexWrap="nowrap";const inp=document.createElement("input");inp.className="ans";inp.placeholder="Ta réponse…";inp.autocomplete="off";inp.setAttribute("aria-label","Ta réponse à l’exercice "+(x.n+1));
     const bt=document.createElement("button");bt.className="go";bt.style.cssText="font-size:16px;padding:0 18px";bt.textContent="Vérifier";const cs=[inp,bt];
     bt.onclick=()=>check(x.n,inp.value.trim(),fb,cs);inp.onkeydown=e=>{if(e.key==="Enter")bt.click()};row.append(inp,bt);d.appendChild(row)}
-   d.appendChild(fb);L.appendChild(d)});
+   d.appendChild(fb);
+   const sg=document.createElement("button");sg.className="chip";sg.style.cssText="font-size:14px;margin-top:8px";sg.textContent="Cet exercice est faux ?";
+   sg.onclick=async()=>{sg.disabled=true;try{await api("signaler",{type:"exercice",id:exoId,n:x.n,notion,level,matiere:curMat});sg.textContent="Merci, on va vérifier."}catch(e){sg.disabled=false;sg.textContent="Oups, réessaie."}};
+   d.appendChild(sg);L.appendChild(d)});
   $("exo").hidden=false;$("st").textContent="";$("exo").scrollIntoView({behavior:"smooth"})}
  catch(e){err(e)}
  busy=false}
+let avisDonne=false;
+function resetAvis(){avisDonne=false;$("fbk").hidden=false;$("f1").disabled=false;$("f0").disabled=false;$("sig").disabled=false;$("avis-m").textContent=""}
+async function avis(oui){if(avisDonne||!cur)return;avisDonne=true;$("f1").disabled=$("f0").disabled=true;
+ try{await api("avis",{notion,level,matiere:curMat,utile:oui});$("avis-m").textContent=oui?"Merci !":"Merci ! Tu peux aussi essayer « Explique autrement » ou « Plus simple »."}
+ catch(e){avisDonne=false;$("f1").disabled=$("f0").disabled=false;$("avis-m").textContent="Oups, réessaie plus tard."}}
+async function signaler(){if(!cur)return;$("sig").disabled=true;
+ try{await api("signaler",{type:"explication",notion,level,matiere:curMat,mode:curMode,texte:[cur.idee].concat(cur.etapes||[],[cur.erreur]).join(" | ")});$("avis-m").textContent="Merci ! On va vérifier cette explication."}
+ catch(e){$("sig").disabled=false;$("avis-m").textContent="Oups, réessaie plus tard."}}
+$("f1").onclick=()=>avis(true);$("f0").onclick=()=>avis(false);$("sig").onclick=signaler;
+const tts=window.speechSynthesis;
+function voix(){const v=tts.getVoices().filter(x=>/^fr/i.test(x.lang));return v.find(x=>x.localService)||v[0]||null}
+function lire(){if(!tts||!cur)return;
+ if(tts.speaking){tts.cancel();$("b4").textContent="Lire à voix haute";return}
+ const t=[cur.titre,cur.idee].concat((cur.etapes||[]).map((x,i)=>"Étape "+(i+1)+". "+x),["L’erreur classique. "+cur.erreur]).join(". ");
+ const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";u.rate=.9;const v=voix();if(v)u.voice=v;
+ u.onend=u.onerror=()=>{$("b4").textContent="Lire à voix haute"};$("b4").textContent="Arrêter la lecture";tts.speak(u)}
+if(!tts)$("b4").hidden=true;else $("b4").onclick=lire;
 $("b3").onclick=train;
 $("b1").onclick=()=>explain("autrement");$("b2").onclick=()=>explain("simple");
 $("send").onclick=send;$("r").onkeydown=e=>{if(e.key==="Enter")send()};
