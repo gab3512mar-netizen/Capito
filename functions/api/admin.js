@@ -18,7 +18,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (b.action === "supprimer") {
-    if (!/^r:[0-9]+-[0-9a-f]{8}$/.test(b.key || "")) return json({ code: "bad" }, 400);
+    if (!/^[rm]:[0-9]+-[0-9a-f]{8}$/.test(b.key || "")) return json({ code: "bad" }, 400);
     await env.KV.delete(b.key);
     return json({ ok: true });
   }
@@ -29,10 +29,13 @@ export async function onRequestPost({ request, env }) {
   }
 
   const l = await env.KV.list({ prefix: "r:", limit: 1000 });
-  const keys = l.keys.map(k => k.name).slice(-30).reverse();
+  const keys = l.keys.map(k => k.name).slice(-20).reverse();
   const signalements = await Promise.all(keys.map(async k => ({ key: k, ...(await env.KV.get(k, "json")) })));
+  const lm = await env.KV.list({ prefix: "m:", limit: 1000 });
+  const mkeys = lm.keys.map(k => k.name).slice(-20).reverse();
+  const messages = await Promise.all(mkeys.map(async k => ({ key: k, ...(await env.KV.get(k, "json")) })));
   const stats = (await env.KV.get("stats:v1", "json")) || {};
   const avis = Object.entries(stats).map(([k, v]) => ({ sujet: k, oui: v.oui, non: v.non }))
     .sort((a, c) => c.non - a.non || (c.oui + c.non) - (a.oui + a.non)).slice(0, 40);
-  return json({ signalements, avis, total: l.keys.length });
+  return json({ signalements, messages, avis, total: l.keys.length, totalMessages: lm.keys.length });
 }

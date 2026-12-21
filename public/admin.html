@@ -37,6 +37,8 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:2px solid var(--li
 <div id="data" hidden>
 <h2>Signalements <span class="s" id="tot"></span></h2>
 <div id="sig"></div>
+<h2>Messages des visiteurs <span class="s" id="totm"></span></h2>
+<div id="msgs"></div>
 <h2>Avis des élèves (« Ça t’a aidé ? »)</h2>
 <table><thead><tr><th>Sujet</th><th>Oui</th><th>Pas vraiment</th></tr></thead><tbody id="avis"></tbody></table>
 </div>
@@ -46,7 +48,7 @@ const $=id=>document.getElementById(id);let token="";
 async function appel(body){const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({token},body))});const j=await r.json().catch(()=>({}));if(!r.ok)throw j;return j}
 function ligne(parent,label,val){if(!val)return;const p=document.createElement("p");const k=document.createElement("span");k.className="k";k.textContent=label+" : ";p.append(k,document.createTextNode(val));parent.appendChild(p)}
 function rendre(j){
- $("tot").textContent="("+j.total+" au total, les 30 plus récents)";
+ $("tot").textContent="("+j.total+" au total, les 20 plus récents)";
  const L=$("sig");L.textContent="";
  if(!j.signalements.length){const p=document.createElement("p");p.textContent="Aucun signalement.";L.appendChild(p)}
  j.signalements.forEach(s=>{const c=document.createElement("div");c.className="c";
@@ -59,6 +61,16 @@ function rendre(j){
   if(s.cle){const b2=document.createElement("button");b2.textContent="Effacer l’explication en mémoire";
    b2.onclick=async()=>{try{await appel({action:"purger",key:s.cle});b2.textContent="Effacée";b2.disabled=true}catch(e){alert("Échec")}};c.appendChild(b2)}
   L.appendChild(c)});
+ $("totm").textContent="("+j.totalMessages+" au total, les 20 plus récents)";
+ const M=$("msgs");M.textContent="";
+ if(!j.messages.length){const p=document.createElement("p");p.textContent="Aucun message.";M.appendChild(p)}
+ j.messages.forEach(m=>{const c=document.createElement("div");c.className="c";
+  ligne(c,"Date",(m.date||"").replace("T"," ").slice(0,16));
+  ligne(c,"Type",{idee:"Une idée",probleme:"Un problème ou une erreur",autre:"Autre"}[m.type]||"Autre");
+  ligne(c,"Message",m.texte);
+  const b=document.createElement("button");b.textContent="Lu (supprimer)";
+  b.onclick=async()=>{if(!confirm("Supprimer ce message ?"))return;try{await appel({action:"supprimer",key:m.key});c.remove()}catch(e){alert("Échec")}};c.appendChild(b);
+  M.appendChild(c)});
  const T=$("avis");T.textContent="";
  j.avis.forEach(a=>{const tr=document.createElement("tr");[a.sujet,a.oui,a.non].forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===2&&a.non>a.oui)td.className="bad";tr.appendChild(td)});T.appendChild(tr)});
  if(!j.avis.length){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=3;td.textContent="Pas encore d’avis.";tr.appendChild(td);T.appendChild(tr)}

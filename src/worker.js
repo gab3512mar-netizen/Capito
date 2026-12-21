@@ -5,6 +5,7 @@ import * as verifier from "../functions/api/verifier.js";
 import * as signaler from "../functions/api/signaler.js";
 import * as avis from "../functions/api/avis.js";
 import * as admin from "../functions/api/admin.js";
+import * as message from "../functions/api/message.js";
 import { json } from "../lib/shared.js";
 
 export default {
@@ -17,6 +18,7 @@ export default {
     if (request.method === "POST" && pathname === "/api/signaler") return signaler.onRequestPost({ request, env });
     if (request.method === "POST" && pathname === "/api/avis") return avis.onRequestPost({ request, env });
     if (request.method === "POST" && pathname === "/api/admin") return admin.onRequestPost({ request, env });
+    if (request.method === "POST" && pathname === "/api/message") return message.onRequestPost({ request, env });
     return env.ASSETS ? env.ASSETS.fetch(request) : json({ code: "notfound" }, 404);
   }
 };

@@ -55,7 +55,7 @@ button{font:inherit;cursor:pointer;min-height:48px}
 .ex{padding:16px 0;border-top:2px solid var(--line)}.ex p{margin:0 0 10px}
 .ans{flex:1;min-width:0;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font:inherit;font-size:17px}
 .fb{margin:10px 0 0!important;font-size:16px!important}.fb.ok{color:var(--good);font-weight:600}
-#bienvenue{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));background:rgba(21,17,43,.78);overflow-y:auto}
+#bienvenue,#contact{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));background:rgba(21,17,43,.78);overflow-y:auto}
 html.ok #bienvenue{display:none}
 .bv{background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:22px;padding:28px;max-width:520px;width:100%;margin:auto}
 .bv h2{margin:12px 0 6px;font-size:26px;line-height:1.2}
@@ -64,12 +64,40 @@ html.ok #bienvenue{display:none}
 .bv li{font-size:17px;padding-left:34px;position:relative}
 .bv li:before{content:"";position:absolute;left:0;top:7px;width:20px;height:20px;border-radius:50%;background:var(--sun)}
 .bv .go{width:100%;min-height:54px}
+.bv textarea{width:100%;box-sizing:border-box;min-height:130px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);font:inherit;font-size:17px;resize:vertical}
+.bv label{display:block;font-size:15px;font-weight:700;margin:12px 0 6px}
+.bv select{width:100%;margin-bottom:4px}
+.bv .sec{background:transparent;border:2px solid var(--line);color:var(--ink);width:100%;min-height:48px;border-radius:12px;font-weight:600;margin-top:8px}
+.bv .er{color:#B91C1C;font-weight:700;font-size:15px;min-height:1.2em}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bv .er{color:#FCA5A5}}
 .bv a{color:var(--blue)}
 [hidden]{display:none!important}
 </style>
 <script>try{if(localStorage.getItem("capito-ok-1"))document.documentElement.classList.add("ok")}catch(e){}</script>
 </head>
 <body>
+<div id="contact" role="dialog" aria-modal="true" aria-labelledby="m-h" hidden>
+<div class="bv">
+<div id="m-form">
+<h2 id="m-h">Ton avis nous aide</h2>
+<p>Dis-nous ce que tu penses de Capito. On lit tous les messages.</p>
+<label for="m-type">C’est plutôt…</label>
+<select id="m-type"><option value="idee">Une idée pour améliorer le site</option><option value="probleme">Un problème ou une erreur</option><option value="autre">Un autre message</option></select>
+<label for="m-t">Ton message</label>
+<textarea id="m-t" maxlength="500" placeholder="Écris ici…"></textarea>
+<p class="note" style="font-size:14px;margin:4px 0 0"><span id="m-n">0 / 500</span> · N’écris jamais ton nom, ton adresse, ton école, ton e-mail ou ton numéro de téléphone.</p>
+<input id="m-site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+<p class="er" id="m-err" role="alert"></p>
+<button class="go" id="m-send">Envoyer</button>
+<button class="sec" id="m-x">Annuler</button>
+</div>
+<div id="m-ok" hidden>
+<h2>Merci !</h2>
+<p>Ton message est bien envoyé.</p>
+<button class="go" id="m-ok-btn">Fermer</button>
+</div>
+</div>
+</div>
 <div id="bienvenue" role="dialog" aria-modal="true" aria-labelledby="bv-t" aria-describedby="bv-d">
 <div class="bv">
 <img src="/logo.png" alt="" width="52" height="52" style="border-radius:12px">
@@ -125,7 +153,7 @@ html.ok #bienvenue{display:none}
 </div>
 
 <div class="rule"><h2>On explique, on ne fait pas les devoirs.</h2><p>Colle ton exercice : on te montre la méthode avec un autre exemple, puis c’est à toi de jouer. On peut te donner un indice ou relire ton raisonnement.</p></div>
-<p class="note" style="text-align:center">Capito ne demande ni nom ni compte. Ce que tu écris est envoyé à une IA pour te répondre. Une IA peut se tromper : vérifie avec ton cours. <a href="/confidentialite.html" style="color:inherit">En savoir plus</a> · <a href="#" id="rules" style="color:inherit">Revoir les règles</a></p>
+<p class="note" style="text-align:center">Capito ne demande ni nom ni compte. Ce que tu écris est envoyé à une IA pour te répondre. Une IA peut se tromper : vérifie avec ton cours. <a href="/confidentialite.html" style="color:inherit">En savoir plus</a> · <a href="#" id="rules" style="color:inherit">Revoir les règles</a> · <a href="#" id="avisbtn" style="color:inherit">Donner mon avis</a></p>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -211,6 +239,23 @@ $("send").onclick=send;$("r").onkeydown=e=>{if(e.key==="Enter")send()};
  $("bv-ok").onclick=fermer;
  $("rules").onclick=e=>{e.preventDefault();ouvrir()};
  if(!root.classList.contains("ok"))ouvrir();
+})();
+(function(){
+ const c=$("contact"),w=document.querySelector(".w");let avant=null;
+ function ouvrir(){avant=document.activeElement;$("m-ok").hidden=true;$("m-form").hidden=false;$("m-err").textContent="";w.inert=true;c.hidden=false;$("m-t").focus()}
+ function fermer(){c.hidden=true;w.inert=false;if(avant&&avant.focus)avant.focus()}
+ $("avisbtn").onclick=e=>{e.preventDefault();ouvrir()};
+ $("m-x").onclick=fermer;$("m-ok-btn").onclick=fermer;
+ c.onkeydown=e=>{if(e.key==="Escape")fermer()};
+ $("m-t").oninput=()=>{$("m-n").textContent=$("m-t").value.length+" / 500"};
+ $("m-send").onclick=async()=>{
+  const t=$("m-t").value.trim();
+  if(t.length<5){$("m-err").textContent="Écris au moins quelques mots.";return}
+  if(/[\w.+-]+@[\w-]+\.[\w.-]+/.test(t)||/\+?\d[\d .-]{7,}\d/.test(t)){$("m-err").textContent="Ton message semble contenir un e-mail ou un numéro de téléphone. Retire-le avant d’envoyer.";return}
+  $("m-send").disabled=true;$("m-err").textContent="";
+  try{await api("message",{type:$("m-type").value,texte:t,site:$("m-site").value});$("m-form").hidden=true;$("m-ok").hidden=false;$("m-t").value="";$("m-n").textContent="0 / 500";$("m-ok-btn").focus()}
+  catch(e){$("m-err").textContent=e&&e.code==="limit"?"Tu as déjà envoyé plusieurs messages aujourd’hui. Reviens demain !":"Oups, ça n’a pas marché. Réessaie."}
+  $("m-send").disabled=false}
 })();
 </script>
 </body>
